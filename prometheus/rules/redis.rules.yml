@@ -1,0 +1,37 @@
+groups:
+  - name: redis.rules
+    rules:
+      - alert: RedisDown
+        expr: up{job="redis"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: 'redis_exporter 抓取失败 {{ $labels.instance }}'
+
+      - alert: RedisMemoryHigh
+        expr: 100 * redis_memory_used_bytes / redis_memory_max_bytes > 85
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: 'Redis 内存使用率偏高 {{ $labels.instance }}'
+          description: '已用内存占 maxmemory 的 {{ $value | printf "%.1f" }}%。'
+
+      - alert: RedisEvictions
+        expr: rate(redis_evicted_keys_total[5m]) > 0
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: 'Redis 正在淘汰 key {{ $labels.instance }}'
+          description: '近 5 分钟每秒淘汰 {{ $value | printf "%.2f" }} 个 key，缓存命中率会下降。'
+
+      - alert: RedisHitRateLow
+        expr: 100 * rate(redis_keyspace_hits_total[5m]) / (rate(redis_keyspace_hits_total[5m]) + rate(redis_keyspace_misses_total[5m])) < 80
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: 'Redis 命中率偏低 {{ $labels.instance }}'
+          description: '近 15 分钟命中率 {{ $value | printf "%.1f" }}%。'

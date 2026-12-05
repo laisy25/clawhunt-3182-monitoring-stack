@@ -1,0 +1,16 @@
+apiVersion: 1
+
+# 面板全部走文件供给：JSON 在仓库里版本化，删掉面板后按 README
+# 「回滚」一节 git checkout 上一版本 + docker compose up -d 即恢复。
+providers:
+  - name: member-space-monitoring
+    orgId: 1
+    folder: '会员空间平台 · 监控'
+    folderUid: member-space-monitoring
+    type: file
+    disableDeletion: false
+    allowUiUpdates: false
+    updateIntervalSeconds: 30
+    options:
+      path: /var/lib/grafana/dashboards
+      foldersFromFilesStructure: false

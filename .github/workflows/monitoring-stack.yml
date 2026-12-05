@@ -1,0 +1,130 @@
+name: monitoring-stack
+
+# 在真实 Docker 里把监控栈拉起来，跑验收 1/2/3/4，并把截图与日志作为构建产物留存。
+# 触发：push 到 main、手动触发、每天一次回归（防止镜像 tag 漂移）。
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  schedule:
+    - cron: '0 18 * * *'
+
+concurrency:
+  group: monitoring-stack-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  stack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: 安装依赖
+        run: |
+          python -m pip install --quiet --upgrade pip
+          python -m pip install --quiet pytest==8.3.4 pyyaml==6.0.2 playwright==1.49.0
+          python -m playwright install --with-deps chromium
+
+      - name: 静态配置测试（不依赖 Docker 的护栏）
+        run: python -m pytest -p no:cacheprovider 2>&1 | tee evidence/logs/pytest-ci.txt
+
+      - name: 生成 dev 临时凭据（等价于 KMS 下发条目）
+        run: |
+          mkdir -p evidence/logs
+          {
+            echo "KMS_MEMBER_SPACE_DEV_MONITORING_GRAFANA_ADMIN=$(openssl rand -hex 16)"
+            echo "KMS_MEMBER_SPACE_DEV_MONITORING_PG_MONITOR=$(openssl rand -hex 16)"
+            echo "KMS_MEMBER_SPACE_DEV_MONITORING_REDIS=$(openssl rand -hex 16)"
+            echo "KMS_MEMBER_SPACE_DEV_MONITORING_ALERT_WEBHOOK=http://127.0.0.1:9099/alerts"
+          } >> "$GITHUB_ENV"
+
+      - name: 部署监控栈（docker compose）
+        run: bash scripts/deploy.sh dev 2>&1 | tee evidence/logs/deploy.txt
+
+      - name: 把凭据导出给后续步骤（值不进日志）
+        run: |
+          python - <<'PY' >> "$GITHUB_ENV"
+          import re
+          env = {}
+          for line in open('.env', encoding='utf-8'):
+              line = line.strip()
+              if not line or line.startswith('#') or '=' not in line:
+                  continue
+              k, _, v = line.partition('=')
+              env[k.strip()] = v
+          print(f"GRAFANA_ADMIN_PASSWORD={env['GRAFANA_ADMIN_PASSWORD']}")
+          print(f"PG_MONITOR_PASSWORD={env['PG_MONITOR_PASSWORD']}")
+          PY
+
+      - name: Prometheus 配置与规则校验（promtool，容器内真实二进制）
+        run: |
+          docker compose -f docker-compose.monitoring.yml -f docker-compose.node-agent.yml -f docker-compose.demo.yml \
+            exec -T prometheus promtool check config /etc/prometheus/prometheus.yml | tee evidence/logs/promtool-config.txt
+          docker compose -f docker-compose.monitoring.yml -f docker-compose.node-agent.yml -f docker-compose.demo.yml \
+            exec -T prometheus sh -c 'promtool check rules /etc/prometheus/rules/*.rules.yml' \
+            | tee evidence/logs/promtool-rules.txt
+
+      - name: 栈状态与环境快照
+        run: |
+          docker compose -f docker-compose.monitoring.yml -f docker-compose.node-agent.yml -f docker-compose.demo.yml \
+            ps | tee evidence/logs/compose-ps.txt
+          docker version --format '{{.Server.Version}}' | tee evidence/logs/docker-version.txt
+          python - <<'PY' | tee evidence/logs/targets.txt
+          import json, urllib.request
+          data = json.load(urllib.request.urlopen('http://127.0.0.1:9090/api/v1/targets'))
+          for t in data['data']['activeTargets']:
+              print(f"{t['labels'].get('job'):10} {t['scrapeUrl']:45} {t['health']}")
+          PY
+
+      - name: 等待数据点稳定（让 rate 类查询有足够样本）
+        run: sleep 45
+
+      - name: 验收 1/2/3（面板有数据、登录页无注册、端口不对公网开放）
+        run: |
+          python scripts/verify_acceptance.py \
+            --grafana-password "$GRAFANA_ADMIN_PASSWORD" \
+            --env dev \
+            --json-out evidence/logs/acceptance.json \
+            2>&1 | tee evidence/logs/acceptance.txt
+
+      - name: 验收 1/2 截图（真实 Grafana 页面）
+        run: |
+          python scripts/screenshots.py \
+            --password "$GRAFANA_ADMIN_PASSWORD" \
+            --out-dir evidence/screenshots \
+            2>&1 | tee evidence/logs/screenshots.txt
+
+      - name: 验收 4（删除面板后按 README 回滚）
+        run: |
+          GRAFANA_ADMIN_PASSWORD="$GRAFANA_ADMIN_PASSWORD" \
+            bash scripts/rollback_check.sh 2>&1 | tee evidence/logs/rollback.txt
+
+      - name: 抓取容器日志（留档）
+        if: always()
+        run: |
+          docker compose -f docker-compose.monitoring.yml -f docker-compose.node-agent.yml -f docker-compose.demo.yml \
+            logs --no-color --tail=400 > evidence/logs/compose.log 2>&1 || true
+
+      - name: 上传截图与日志
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: monitoring-evidence
+          path: |
+            evidence/screenshots/
+            evidence/logs/
+            evidence/tests.txt
+          if-no-files-found: warn
+
+      - name: 收尾（停栈）
+        if: always()
+        run: |
+          docker compose -f docker-compose.monitoring.yml -f docker-compose.node-agent.yml -f docker-compose.demo.yml \
+            down -v --remove-orphans || true

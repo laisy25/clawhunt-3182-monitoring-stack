@@ -1,0 +1,61 @@
+# 会员空间平台 · dev 演示叠层（仅用于开发环境验证面板出数）
+# 生产部署不要带这个文件：生产库里是客户自己的 PostgreSQL 16（pgvector）+ Redis，
+# 监控栈只拿只读 monitor 账号去抓，不随栈起数据库。
+name: member-space-monitoring
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "20m"
+    max-file: "5"
+
+services:
+  postgres:
+    image: postgres:16.6
+    container_name: demo-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: appdb
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: ${DEMO_POSTGRES_PASSWORD:?dev 演示库口令由部署脚本生成}
+    command:
+      - postgres
+      - -c
+      - max_connections=200
+      - -c
+      - shared_preload_libraries=pg_stat_statements
+      - -c
+      - pg_stat_statements.track=all
+      - -c
+      - track_io_timing=on
+    volumes:
+      - ./exporters/postgres/01-monitor-role.sql:/docker-entrypoint-initdb.d/10-monitor-role.sql:ro
+      - ./exporters/postgres/02-demo-schema.sql:/docker-entrypoint-initdb.d/20-demo-schema.sql:ro
+      - demo-pg-data:/var/lib/postgresql/data
+    networks:
+      - monitoring
+    logging: *default-logging
+
+  redis:
+    image: redis:7.4.1
+    container_name: demo-redis
+    restart: unless-stopped
+    command:
+      - redis-server
+      - --maxmemory
+      - 128mb
+      - --maxmemory-policy
+      - allkeys-lru
+      - --save
+      - ""
+    networks:
+      - monitoring
+    logging: *default-logging
+
+volumes:
+  demo-pg-data:
+
+networks:
+  monitoring:
+    name: member-space-monitoring
+    driver: bridge

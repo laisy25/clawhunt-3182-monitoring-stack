@@ -1,0 +1,19 @@
+# dev 环境节点清单（单机 all-in-one：监控节点 + 采集代理同机）
+# 生产请复制成 nodes.prod.yml，把地址换成各节点的私网 IP / 内网 DNS。
+env: dev
+
+nodes:
+  - name: dev-all-in-one
+    role: monitoring
+    node_exporter: node_exporter:9100
+    cadvisor: cadvisor:8080
+
+databases:
+  - name: pg-main
+    type: postgres
+    exporter: postgres_exporter:9187
+    node: dev-all-in-one
+  - name: redis-main
+    type: redis
+    exporter: redis_exporter:9121
+    node: dev-all-in-one

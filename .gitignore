@@ -1,0 +1,12 @@
+# 真实凭据与本地状态都不进仓库
+.env
+.env.*
+!.env.example
+prometheus/generated/
+alertmanager/generated/
+inventory/*.local.yml
+.pytest_cache/
+__pycache__/
+*.pyc
+evidence/ci-artifacts/
+tmp/

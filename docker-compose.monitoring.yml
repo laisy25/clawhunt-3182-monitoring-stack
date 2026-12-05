@@ -1,0 +1,125 @@
+# 会员空间平台 · 监控栈（部署在运维节点）
+# 只监听私网：所有 publish 端口的主机侧地址固定为 ${MONITORING_BIND_ADDR}，
+# 默认 127.0.0.1；生产环境由运维在 .env 里指定运维节点的私网 IP，公网侧不开放。
+# 凭据（Grafana 管理员口令、只读监控库口令、Redis 口令、告警 webhook）不落在仓库里，
+# 由 scripts/render_env.py 部署时从凭据服务（KMS）取出并写入 .env（0600，已 gitignore）。
+name: member-space-monitoring
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "20m"
+    max-file: "5"
+
+services:
+  prometheus:
+    image: prom/prometheus:v3.1.0
+    container_name: monitoring-prometheus
+    restart: unless-stopped
+    user: "65534:65534"
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=${MONITORING_RETENTION_DAYS:-30}d
+      - --web.listen-address=0.0.0.0:9090
+      - --web.enable-lifecycle
+      - --web.external-url=${PROMETHEUS_EXTERNAL_URL:-http://127.0.0.1:9090}
+    ports:
+      - "${MONITORING_BIND_ADDR:-127.0.0.1}:9090:9090"
+    volumes:
+      - ./prometheus/generated/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./prometheus/rules:/etc/prometheus/rules:ro
+      - ./prometheus/targets:/etc/prometheus/targets:ro
+      - prometheus-data:/prometheus
+    networks:
+      - monitoring
+    logging: *default-logging
+
+  alertmanager:
+    image: prom/alertmanager:v0.28.0
+    container_name: monitoring-alertmanager
+    restart: unless-stopped
+    user: "65534:65534"
+    command:
+      - --config.file=/etc/alertmanager/alertmanager.yml
+      - --storage.path=/alertmanager
+      - --web.listen-address=0.0.0.0:9093
+    ports:
+      - "${MONITORING_BIND_ADDR:-127.0.0.1}:9093:9093"
+    volumes:
+      - ./alertmanager/generated/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - alertmanager-data:/alertmanager
+    networks:
+      - monitoring
+    logging: *default-logging
+
+  grafana:
+    image: grafana/grafana:11.4.0
+    container_name: monitoring-grafana
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?GRAFANA_ADMIN_PASSWORD 必须由部署脚本从凭据服务注入}
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_AUTH_DISABLE_LOGIN_FORM: "false"
+      GF_AUTH_BASIC_ENABLED: "true"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_USERS_ALLOW_ORG_CREATE: "false"
+      GF_SERVER_ROOT_URL: ${GRAFANA_ROOT_URL:-http://127.0.0.1:3000}
+      GF_SERVER_SERVE_FROM_SUB_PATH: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_NEWS_NEWS_FEED_ENABLED: "false"
+      GF_LOG_LEVEL: warn
+    ports:
+      - "${MONITORING_BIND_ADDR:-127.0.0.1}:3000:3000"
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    networks:
+      - monitoring
+    logging: *default-logging
+
+  postgres_exporter:
+    image: prometheuscommunity/postgres-exporter:v0.17.0
+    container_name: monitoring-postgres-exporter
+    restart: unless-stopped
+    environment:
+      # 只读监控账号：monitor 角色只有 pg_monitor + CONNECT，部署脚本从 KMS 取口令拼 DSN
+      DATA_SOURCE_NAME: ${PG_MONITOR_DSN:?PG_MONITOR_DSN 必须由部署脚本从凭据服务注入}
+      PG_EXPORTER_EXTEND_QUERY_PATH: /etc/postgres_exporter/queries.yaml
+      PG_EXPORTER_LOG_LEVEL: warn
+    ports:
+      - "${MONITORING_BIND_ADDR:-127.0.0.1}:9187:9187"
+    volumes:
+      - ./exporters/postgres/queries.yaml:/etc/postgres_exporter/queries.yaml:ro
+    networks:
+      - monitoring
+    logging: *default-logging
+
+  redis_exporter:
+    image: oliver006/redis_exporter:v1.67.0
+    container_name: monitoring-redis-exporter
+    restart: unless-stopped
+    environment:
+      REDIS_ADDR: ${REDIS_EXPORTER_ADDR:-redis://redis-main:6379}
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+      REDIS_EXPORTER_LOG_LEVEL: warn
+    ports:
+      - "${MONITORING_BIND_ADDR:-127.0.0.1}:9121:9121"
+    networks:
+      - monitoring
+    logging: *default-logging
+
+volumes:
+  prometheus-data:
+  alertmanager-data:
+  grafana-data:
+
+networks:
+  monitoring:
+    name: member-space-monitoring
+    driver: bridge

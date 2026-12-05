@@ -1,0 +1,56 @@
+groups:
+  - name: postgres.rules
+    rules:
+      - alert: PostgresDown
+        expr: up{job="postgres"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: 'postgres_exporter 抓取失败 {{ $labels.instance }}'
+          description: '数据库不可达或 monitor 账号失效，面板数据会中断。'
+
+      - alert: PostgresConnectionsHigh
+        expr: 100 * sum by (instance, env) (pg_stat_database_numbackends) / max by (instance, env) (pg_settings_max_connections) > 80
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: '数据库连接数接近上限 {{ $labels.instance }}'
+          description: '连接数占 max_connections 的 {{ $value | printf "%.1f" }}%，再涨就可能拒绝新连接。'
+
+      - alert: PostgresReplicationLagHigh
+        expr: pg_replication_lag_bytes > 268435456
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: '复制延迟超过 256MB {{ $labels.instance }}'
+          description: '备库回放落后主库 {{ $value }} 字节。'
+
+      - alert: PostgresDeadlocks
+        expr: increase(pg_stat_database_deadlocks[10m]) > 0
+        for: 0m
+        labels:
+          severity: warning
+        annotations:
+          summary: '近 10 分钟出现死锁 {{ $labels.datname }}'
+          description: '数据库 {{ $labels.datname }} 出现 {{ $value }} 次死锁。'
+
+      - alert: PostgresSlowQueries
+        expr: pg_slow_queries > 3
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: '活跃慢查询偏多 {{ $labels.instance }}'
+          description: '超过 1 秒仍在执行的客户端查询有 {{ $value }} 个。'
+
+      - alert: PostgresTableBloatHigh
+        expr: pg_table_dead_ratio > 30
+        for: 30m
+        labels:
+          severity: warning
+        annotations:
+          summary: '表膨胀严重 {{ $labels.schemaname }}.{{ $labels.relname }}'
+          description: '死元组占比 {{ $value | printf "%.1f" }}%，建议排查 autovacuum 后执行 VACUUM。'

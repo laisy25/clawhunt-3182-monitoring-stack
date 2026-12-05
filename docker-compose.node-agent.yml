@@ -1,0 +1,53 @@
+# 会员空间平台 · 应用节点采集代理（每个应用节点各跑一份）
+# node_exporter 采集主机指标，cAdvisor 采集容器指标；两者只在本机回环/私网暴露，
+# 由监控节点的 Prometheus 按 inventory/nodes.<env>.yml 里登记的地址直接抓取。
+name: member-space-monitoring
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "20m"
+    max-file: "5"
+
+services:
+  node_exporter:
+    image: prom/node-exporter:v1.8.2
+    container_name: node-exporter
+    restart: unless-stopped
+    command:
+      - --path.rootfs=/host
+      - --path.procfs=/host/proc
+      - --path.sysfs=/host/sys
+      - --collector.filesystem.mount-points-exclude=^/(sys|proc|dev|host|etc|var/lib/docker/.+)($|/)
+    pid: host
+    ports:
+      - "${NODE_AGENT_BIND_ADDR:-127.0.0.1}:9100:9100"
+    volumes:
+      - /:/host:ro,rslave
+    networks:
+      - monitoring
+    logging: *default-logging
+
+  cadvisor:
+    image: gcr.io/cadvisor/cadvisor:v0.49.1
+    container_name: cadvisor
+    restart: unless-stopped
+    # cAdvisor 需要读宿主机 cgroup 与 docker 元数据，故单独开 privileged
+    privileged: true
+    ports:
+      - "${NODE_AGENT_BIND_ADDR:-127.0.0.1}:8080:8080"
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+      - /dev/disk/:/dev/disk:ro
+      - /etc/machine-id:/etc/machine-id:ro
+    networks:
+      - monitoring
+    logging: *default-logging
+
+networks:
+  monitoring:
+    name: member-space-monitoring
+    driver: bridge

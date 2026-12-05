@@ -1,0 +1,61 @@
+# Prometheus 配置模板：由 scripts/render_config.py 渲染成
+# prometheus/generated/prometheus.yml（模板里的双下划线占位符会被 .env 里的值替换）。
+# 抓取目标不写死，统一走 file_sd：scripts/gen_targets.py 按
+# inventory/nodes.<env>.yml 生成 targets/*.json，改节点清单不用改本文件。
+global:
+  scrape_interval: __SCRAPE_INTERVAL__
+  evaluation_interval: __SCRAPE_INTERVAL__
+  external_labels:
+    env: __MONITORING_ENV__
+    platform: member-space
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets:
+            - __ALERTMANAGER_TARGET__
+
+rule_files:
+  - /etc/prometheus/rules/*.rules.yml
+
+scrape_configs:
+  - job_name: prometheus
+    static_configs:
+      - targets:
+          - localhost:9090
+        labels:
+          env: __MONITORING_ENV__
+          node: ops-self
+
+  # 主机指标（每个应用节点一个 node_exporter）
+  - job_name: node
+    file_sd_configs:
+      - files:
+          - /etc/prometheus/targets/node.json
+        refresh_interval: 30s
+
+  # 容器指标（每个应用节点一个 cAdvisor）
+  - job_name: cadvisor
+    file_sd_configs:
+      - files:
+          - /etc/prometheus/targets/cadvisor.json
+        refresh_interval: 30s
+    metric_relabel_configs:
+      # cAdvisor 默认标签太多，只留面板要用的，避免时序膨胀
+      - source_labels: [__name__]
+        regex: 'container_(start_time_seconds|last_seen|cpu_usage_seconds_total|memory_working_set_bytes)'
+        action: keep
+
+  # PostgreSQL（postgres_exporter，只读 monitor 账号）
+  - job_name: postgres
+    file_sd_configs:
+      - files:
+          - /etc/prometheus/targets/postgres.json
+        refresh_interval: 30s
+
+  # Redis（redis_exporter）
+  - job_name: redis
+    file_sd_configs:
+      - files:
+          - /etc/prometheus/targets/redis.json
+        refresh_interval: 30s

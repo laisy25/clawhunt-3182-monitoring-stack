@@ -1,0 +1,23 @@
+apiVersion: 1
+
+deleteDatasources:
+  - name: Prometheus
+    orgId: 1
+
+datasources:
+  - name: Prometheus
+    uid: prometheus-main
+    type: prometheus
+    access: proxy
+    orgId: 1
+    url: http://prometheus:9090
+    isDefault: true
+    editable: false
+    jsonData:
+      # 与 .env 的 SCRAPE_INTERVAL 保持一致（Grafana 会做环境变量插值），
+      # 避免面板按 1m 步长聚合而抓取是 15s 时出现阶梯。
+      timeInterval: ${SCRAPE_INTERVAL}
+      httpMethod: POST
+      manageAlerts: true
+      prometheusType: Prometheus
+      prometheusVersion: 3.1.0

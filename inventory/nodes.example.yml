@@ -1,0 +1,31 @@
+# 生产环境节点清单样例（地址全部是占位用的私网段，不含任何真实客户信息）
+# 部署脚本按本文件生成 prometheus/targets/*.json，Prometheus 用 file_sd 热加载。
+env: prod
+
+nodes:
+  - name: ops-1
+    role: monitoring
+    node_exporter: 10.20.0.11:9100
+    cadvisor: 10.20.0.11:8080
+  - name: app-1
+    role: app
+    node_exporter: 10.20.1.11:9100
+    cadvisor: 10.20.1.11:8080
+  - name: app-2
+    role: app
+    node_exporter: 10.20.1.12:9100
+    cadvisor: 10.20.1.12:8080
+  - name: app-3
+    role: app
+    node_exporter: 10.20.1.13:9100
+    cadvisor: 10.20.1.13:8080
+
+databases:
+  - name: pg-primary
+    type: postgres
+    exporter: 10.20.2.11:9187
+    node: ops-1
+  - name: redis-main
+    type: redis
+    exporter: 10.20.2.21:9121
+    node: ops-1

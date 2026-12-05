@@ -1,0 +1,73 @@
+# postgres_exporter 扩展查询（挂在 PG_EXPORTER_EXTEND_QUERY_PATH）。
+# 只读：全部是 SELECT，且以 monitor 账号执行（只有 pg_monitor，无业务表读取权限）。
+pg_slow_queries:
+  query: |
+    SELECT count(*) AS count
+    FROM pg_stat_activity
+    WHERE state = 'active'
+      AND backend_type = 'client backend'
+      AND now() - query_start > interval '1 second'
+      AND pid <> pg_backend_pid()
+  master: true
+  metrics:
+    - count:
+        usage: 'GAUGE'
+        description: '客户端会话中执行超过 1 秒的活跃查询数'
+
+pg_replication_lag_bytes:
+  query: |
+    SELECT COALESCE(max(pg_wal_lsn_diff(pg_current_wal_lsn(), replay_lsn))::float8, 0) AS lag
+    FROM pg_stat_replication
+  master: true
+  metrics:
+    - lag:
+        usage: 'GAUGE'
+        description: '备库回放落后主库的最大字节数（无从库时为 0）'
+
+pg_table_dead_ratio:
+  query: |
+    SELECT
+      schemaname,
+      relname,
+      COALESCE(n_dead_tup, 0) AS n_dead_tup,
+      COALESCE(n_live_tup, 0) AS n_live_tup,
+      CASE
+        WHEN COALESCE(n_dead_tup, 0) + COALESCE(n_live_tup, 0) = 0 THEN 0
+        ELSE round(100.0 * n_dead_tup / (n_dead_tup + n_live_tup), 2)
+      END AS ratio,
+      pg_total_relation_size(relid) AS total_bytes
+    FROM pg_stat_user_tables
+    WHERE n_dead_tup + n_live_tup > 0
+  master: true
+  metrics:
+    - schemaname:
+        usage: 'LABEL'
+        description: '表所在 schema'
+    - relname:
+        usage: 'LABEL'
+        description: '表名'
+    - n_dead_tup:
+        usage: 'GAUGE'
+        description: '死元组数（VACUUM 可回收）'
+    - n_live_tup:
+        usage: 'GAUGE'
+        description: '活元组数'
+    - ratio:
+        usage: 'GAUGE'
+        description: '死元组占比（%），即膨胀程度'
+    - total_bytes:
+        usage: 'GAUGE'
+        description: '表总占用字节数（含索引与 TOAST）'
+
+pg_long_transactions:
+  query: |
+    SELECT count(*) AS count
+    FROM pg_stat_activity
+    WHERE backend_type = 'client backend'
+      AND state <> 'idle'
+      AND now() - xact_start > interval '60 seconds'
+  master: true
+  metrics:
+    - count:
+        usage: 'GAUGE'
+        description: '运行超过 60 秒的事务数'
