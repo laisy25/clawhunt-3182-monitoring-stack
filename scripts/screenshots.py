@@ -108,6 +108,8 @@ def main(argv: list[str] | None = None) -> int:
             f"[requestfailed] {req.url[:160]} {req.failure}"))
         page.on("response", lambda r: diag.append(f"[http {r.status}] {r.url[:160]}")
                 if r.status >= 400 else None)
+        page.goto(args.grafana_url + "/", wait_until="domcontentloaded")
+        rendered = wait_until(
             page,
             lambda p: p.locator('button[type="submit"]').count() > 0
             or "welcome to grafana" in p.inner_text("body").lower(),
