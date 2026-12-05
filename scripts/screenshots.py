@@ -106,8 +106,8 @@ def main(argv: list[str] | None = None) -> int:
                 if msg.type in ("error", "warning") else None)
         page.on("requestfailed", lambda req: diag.append(
             f"[requestfailed] {req.url[:160]} {req.failure}"))
-        page.goto(args.grafana_url + "/", wait_until="domcontentloaded")
-        rendered = wait_until(
+        page.on("response", lambda r: diag.append(f"[http {r.status}] {r.url[:160]}")
+                if r.status >= 400 else None)
             page,
             lambda p: p.locator('button[type="submit"]').count() > 0
             or "welcome to grafana" in p.inner_text("body").lower(),
@@ -128,6 +128,8 @@ def main(argv: list[str] | None = None) -> int:
             "has_login_form": page.locator('button[type="submit"]').count() > 0,
             "title": page.title(),
         }
+        if not rendered or fallback:
+            (logs / "anon-page.html").write_text(page.content(), encoding="utf-8")
         page.screenshot(path=str(out / "01-grafana-login.png"), full_page=True)
         anon.close()
         print(f"登录页：url={page.url} 渲染={rendered} 兜底页={fallback} 注册文案={visible_signup}")
