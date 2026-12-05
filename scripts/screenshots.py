@@ -108,13 +108,34 @@ def main(argv: list[str] | None = None) -> int:
             f"[requestfailed] {req.url[:160]} {req.failure}"))
         page.on("response", lambda r: diag.append(f"[http {r.status}] {r.url[:160]}")
                 if r.status >= 400 else None)
+        page.on("pageerror", lambda exc: diag.append(f"[pageerror] {exc}"[:400]))
         page.goto(args.grafana_url + "/", wait_until="domcontentloaded")
         rendered = wait_until(
             page,
             lambda p: p.locator('button[type="submit"]').count() > 0
             or "welcome to grafana" in p.inner_text("body").lower(),
-            timeout_ms=45000,
+            timeout_ms=30000,
         )
+        if not rendered:  # 前端偶发冷启动失败，硬刷新一次再等
+            diag.append("[retry] 首次加载未渲染，reload 一次")
+            page.reload(wait_until="domcontentloaded")
+            rendered = wait_until(
+                page,
+                lambda p: p.locator('button[type="submit"]').count() > 0
+                or "welcome to grafana" in p.inner_text("body").lower(),
+                timeout_ms=30000,
+            )
+        try:
+            diag.append(
+                "[dom] scripts=%d js=%d reactRoot=%d"
+                % (
+                    page.evaluate("document.querySelectorAll('script[src]').length"),
+                    page.evaluate("performance.getEntriesByType('resource').filter(r => r.name.endsWith('.js')).length"),
+                    page.evaluate("document.getElementById('reactRoot')?.childElementCount ?? -1"),
+                )
+            )
+        except Exception as exc:  # noqa: BLE001
+            diag.append(f"[dom-error] {exc}")
         page.wait_for_timeout(1500)
         body_text = page.inner_text("body")
         lower = body_text.lower()
@@ -173,8 +194,16 @@ def main(argv: list[str] | None = None) -> int:
             rendered = wait_until(
                 page,
                 lambda p: "环境" in p.inner_text("body") and "节点" in p.inner_text("body"),
-                timeout_ms=60000,
+                timeout_ms=40000,
             )
+            if not rendered:
+                diag.append(f"[retry] {uid} 未渲染，reload 一次")
+                page.reload(wait_until="domcontentloaded")
+                rendered = wait_until(
+                    page,
+                    lambda p: "环境" in p.inner_text("body") and "节点" in p.inner_text("body"),
+                    timeout_ms=40000,
+                )
             page.wait_for_timeout(args.wait_ms)
             body = page.inner_text("body")
             no_data = body.count("No data")
