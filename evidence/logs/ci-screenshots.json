@@ -1,0 +1,47 @@
+{
+  "dashboards": [
+    {
+      "uid": "host-overview",
+      "screenshot": "02-host-overview.png",
+      "rendered": true,
+      "fallback_page": false,
+      "no_data_count": 0,
+      "env_node_variables_visible": true,
+      "final_url": "http://127.0.0.1:3000/d/host-overview/3383ea4?orgId=1&from=now-6h&to=now&refresh=30s&kiosk=&timezone=browser&var-env=dev&var-node=$__all"
+    },
+    {
+      "uid": "postgres-overview",
+      "screenshot": "03-postgres-overview.png",
+      "rendered": true,
+      "fallback_page": false,
+      "no_data_count": 0,
+      "env_node_variables_visible": true,
+      "final_url": "http://127.0.0.1:3000/d/postgres-overview/7e0f720?orgId=1&from=now-6h&to=now&refresh=30s&kiosk=&timezone=browser&var-env=dev&var-node=$__all"
+    },
+    {
+      "uid": "redis-overview",
+      "screenshot": "04-redis-overview.png",
+      "rendered": true,
+      "fallback_page": false,
+      "no_data_count": 0,
+      "env_node_variables_visible": true,
+      "final_url": "http://127.0.0.1:3000/d/redis-overview/71040e1?orgId=1&from=now-6h&to=now&refresh=30s&kiosk=&timezone=browser&var-env=dev&var-node=$__all"
+    }
+  ],
+  "login": {
+    "final_url": "http://127.0.0.1:3000/login",
+    "rendered": true,
+    "fallback_page": false,
+    "contains_signup_text": false,
+    "signup_link_count": 0,
+    "has_login_form": true,
+    "title": "Grafana"
+  },
+  "no_data_panels": [],
+  "browser_errors": [
+    "[dom] scripts=8 js=10 reactRoot=1",
+    "[console:error] [Metrics] Failed to stopMeasure loadDashboardScene SyntaxError: Failed to execute 'measure' on 'Performance': The mark 'loadDashboardScene_started' does not exist.\n    at r (http://127.0.0.1:3000/public/build/322.177b4bb01c5d74f9b28f.js:274:6860)\n    at C.loadDashboard (http://127.0.0.1:3000/public/",
+    "[console:error] [Metrics] Failed to stopMeasure loadDashboardScene SyntaxError: Failed to execute 'measure' on 'Performance': The mark 'loadDashboardScene_started' does not exist.\n    at r (http://127.0.0.1:3000/public/build/322.177b4bb01c5d74f9b28f.js:274:6860)\n    at C.loadDashboard (http://127.0.0.1:3000/public/",
+    "[console:error] [Metrics] Failed to stopMeasure loadDashboardScene SyntaxError: Failed to execute 'measure' on 'Performance': The mark 'loadDashboardScene_started' does not exist.\n    at r (http://127.0.0.1:3000/public/build/322.177b4bb01c5d74f9b28f.js:274:6860)\n    at C.loadDashboard (http://127.0.0.1:3000/public/"
+  ]
+}

@@ -1,0 +1,6 @@
+登录页：url=http://127.0.0.1:3000/login 渲染=True 兜底页=False 注册文案=False
+✓ 已通过 /login 接口拿到 2 个 Cookie
+✓ host-overview -> 02-host-overview.png（渲染 True，兜底页 False，No data 0 个，变量可见 True）
+✓ postgres-overview -> 03-postgres-overview.png（渲染 True，兜底页 False，No data 0 个，变量可见 True）
+✓ redis-overview -> 04-redis-overview.png（渲染 True，兜底页 False，No data 0 个，变量可见 True）
+截图结果：✅ 全部通过

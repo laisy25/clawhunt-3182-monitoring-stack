@@ -1,0 +1,9 @@
+Checking /etc/prometheus/rules/host.rules.yml
+  SUCCESS: 6 rules found
+
+Checking /etc/prometheus/rules/postgres.rules.yml
+  SUCCESS: 6 rules found
+
+Checking /etc/prometheus/rules/redis.rules.yml
+  SUCCESS: 4 rules found
+

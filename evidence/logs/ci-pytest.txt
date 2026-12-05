@@ -1,0 +1,15 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.16, pytest-8.3.4, pluggy-1.7.0
+rootdir: /home/runner/work/clawhunt-3182-monitoring-stack/clawhunt-3182-monitoring-stack
+configfile: pytest.ini
+testpaths: tests
+collected 80 items
+
+tests/test_compose.py ...........                                        [ 13%]
+tests/test_dashboards.py .......................                         [ 42%]
+tests/test_docs.py ........                                              [ 52%]
+tests/test_render_config.py ..........                                   [ 65%]
+tests/test_secrets.py ..............                                     [ 82%]
+tests/test_targets.py ..............                                     [100%]
+
+============================== 80 passed in 0.27s ==============================

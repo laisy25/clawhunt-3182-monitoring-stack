@@ -1,0 +1,19 @@
+== 回滚演练 1/4：删除前状态 ==
+   面板 redis-overview: HTTP 200，面板数 8
+== 回滚演练 2/4：模拟误删 grafana/dashboards/redis-overview.json 并重建 Grafana ==
+ Container monitoring-grafana Recreate 
+ Container monitoring-grafana Recreated 
+ Container monitoring-grafana Starting 
+ Container monitoring-grafana Started 
+   删除后 HTTP 404（期望 404，等到了 是）
+== 回滚演练 3/4：按 README 回退到上一提交并重建 ==
+   b2f25c4 Revert "chore: 模拟误删 redis-overview 面板（回滚演练用，随后 revert）"
+   cae4eb1 chore: 模拟误删 redis-overview 面板（回滚演练用，随后 revert）
+   8d86368 chore: 截图脚本捕获 pageerror/资源统计并在未渲染时重试；CI playwright 与本地版本对齐
+ Container monitoring-grafana Recreate 
+ Container monitoring-grafana Recreated 
+ Container monitoring-grafana Starting 
+ Container monitoring-grafana Started 
+== 回滚演练 4/4：确认恢复 ==
+   恢复后 HTTP 200（期望 200），面板数 8（删除前 8）
+✅ 验收 4 通过：删除面板后按 README 回滚步骤可恢复（面板数 8 -> 0 -> 8）

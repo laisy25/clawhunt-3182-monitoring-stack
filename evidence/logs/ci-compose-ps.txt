@@ -1,0 +1,10 @@
+NAME                           IMAGE                                           COMMAND                  SERVICE             CREATED          STATUS                            PORTS
+cadvisor                       gcr.io/cadvisor/cadvisor:v0.49.1                "/usr/bin/cadvisor -…"   cadvisor            12 seconds ago   Up 4 seconds (health: starting)   127.0.0.1:8080->8080/tcp
+demo-postgres                  postgres:16.6                                   "docker-entrypoint.s…"   postgres            12 seconds ago   Up 4 seconds                      5432/tcp
+demo-redis                     redis:7.4.1                                     "docker-entrypoint.s…"   redis-main          12 seconds ago   Up 4 seconds                      6379/tcp
+monitoring-alertmanager        prom/alertmanager:v0.28.0                       "/bin/alertmanager -…"   alertmanager        12 seconds ago   Up 4 seconds                      127.0.0.1:9093->9093/tcp
+monitoring-grafana             grafana/grafana:11.4.0                          "/run.sh"                grafana             12 seconds ago   Up 4 seconds                      127.0.0.1:3000->3000/tcp
+monitoring-postgres-exporter   prometheuscommunity/postgres-exporter:v0.17.0   "/bin/postgres_expor…"   postgres_exporter   12 seconds ago   Up 4 seconds                      127.0.0.1:9187->9187/tcp
+monitoring-prometheus          prom/prometheus:v3.1.0                          "/bin/prometheus --c…"   prometheus          12 seconds ago   Up 4 seconds                      127.0.0.1:9090->9090/tcp
+monitoring-redis-exporter      oliver006/redis_exporter:v1.67.0                "/redis_exporter"        redis_exporter      12 seconds ago   Up 4 seconds                      127.0.0.1:9121->9121/tcp
+node-exporter                  prom/node-exporter:v1.8.2                       "/bin/node_exporter …"   node_exporter       12 seconds ago   Up 4 seconds                      127.0.0.1:9100->9100/tcp

@@ -1,0 +1,127 @@
+{
+  "run_id": 47540643988,
+  "url": "https://github.com/laisy25/clawhunt-3182-monitoring-stack/actions/runs/47540643988",
+  "event": "push",
+  "branch": "main",
+  "head_sha": "8d86368a9e6a536c91341ee6cb9b184b071537da",
+  "conclusion": "success",
+  "created_at": "2026-12-05T16:12:30Z",
+  "updated_at": "2026-12-05T16:15:50Z",
+  "steps": [
+    {
+      "name": "Set up job",
+      "conclusion": "success"
+    },
+    {
+      "name": "Run actions/checkout@v4",
+      "conclusion": "success"
+    },
+    {
+      "name": "Run actions/setup-python@v5",
+      "conclusion": "success"
+    },
+    {
+      "name": "安装依赖",
+      "conclusion": "success"
+    },
+    {
+      "name": "静态配置测试（不依赖 Docker 的护栏）",
+      "conclusion": "success"
+    },
+    {
+      "name": "生成 dev 临时凭据（等价于 KMS 下发条目）",
+      "conclusion": "success"
+    },
+    {
+      "name": "部署监控栈（docker compose）",
+      "conclusion": "success"
+    },
+    {
+      "name": "把凭据导出给后续步骤（值不进日志）",
+      "conclusion": "success"
+    },
+    {
+      "name": "Prometheus 配置与规则校验（promtool，容器内真实二进制）",
+      "conclusion": "success"
+    },
+    {
+      "name": "栈状态与环境快照",
+      "conclusion": "success"
+    },
+    {
+      "name": "等待数据点稳定（让 rate 类查询有足够样本）",
+      "conclusion": "success"
+    },
+    {
+      "name": "Grafana 静态资源可达性（排查前端能否启动）",
+      "conclusion": "success"
+    },
+    {
+      "name": "验收 1/2/3（面板有数据、登录页无注册、端口不对公网开放）",
+      "conclusion": "success"
+    },
+    {
+      "name": "验收 1/2 截图（真实 Grafana 页面）",
+      "conclusion": "success"
+    },
+    {
+      "name": "验收 4（删除面板后按 README 回滚）",
+      "conclusion": "success"
+    },
+    {
+      "name": "抓取容器日志（留档）",
+      "conclusion": "success"
+    },
+    {
+      "name": "上传截图与日志",
+      "conclusion": "success"
+    },
+    {
+      "name": "收尾（停栈）",
+      "conclusion": "success"
+    },
+    {
+      "name": "Post Run actions/setup-python@v5",
+      "conclusion": "success"
+    },
+    {
+      "name": "Post Run actions/checkout@v4",
+      "conclusion": "success"
+    },
+    {
+      "name": "Complete job",
+      "conclusion": "success"
+    }
+  ],
+  "artifacts": {
+    "screenshots": [
+      "01-grafana-login.png",
+      "02-host-overview.png",
+      "03-postgres-overview.png",
+      "04-redis-overview.png"
+    ],
+    "logs": [
+      "acceptance.json",
+      "acceptance.txt",
+      "browser.log",
+      "compose-ps.txt",
+      "compose.log",
+      "deploy.txt",
+      "docker-version.txt",
+      "promtool-config.txt",
+      "promtool-local.txt",
+      "promtool-rules.txt",
+      "pytest-ci.txt",
+      "rollback.txt",
+      "screenshots.txt",
+      "targets.txt"
+    ]
+  },
+  "notes": [
+    "真 Docker（GitHub Actions ubuntu-latest + docker compose v2）起栈后跑完四项验收",
+    "验收 1：三块面板共 26 条 PromQL 全部有数据（acceptance.txt）",
+    "验收 2：GET / -> 302 /login，登录页无注册入口，匿名 API 401",
+    "验收 3：9090/3000/9093 只绑 127.0.0.1，公网出口 IP 回连三端口均超时",
+    "验收 4：删除面板 404 -> git revert + up -d -> 200，面板数 8 -> 0 -> 8"
+  ]
+}

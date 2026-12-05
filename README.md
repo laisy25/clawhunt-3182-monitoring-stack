@@ -112,6 +112,13 @@ Grafana 的面板供给每 30 秒扫一次文件：文件消失，面板就从 G
 | 3. 从公网访问 9090、3000、9093 均不可达（附命令输出） | 三个端口都 `127.0.0.1:<port>` 绑定，生产改私网 IP，公网不放开 | `evidence/logs/acceptance.txt` 里 `ss -ltn` 输出 + 公网出口 IP 回连三条 `不可达` |
 | 4. 删除一个面板后按 README 回退步骤可恢复 | 面板 JSON 版本化，供给目录只读挂载；回滚见第 6 节 | `evidence/logs/rollback.txt`：删除后 404 → `git revert` + `up -d --force-recreate grafana` → 200 且面板数一致 |
 
+真 Docker 的验收记录（2026-12-05，GitHub Actions `ubuntu-latest` + docker compose v2）：
+
+- 运行：<https://github.com/laisy25/clawhunt-3182-monitoring-stack/actions/runs/47540643988>
+- 截图：`evidence/screenshots/01-grafana-login.png`、`02-host-overview.png`、`03-postgres-overview.png`、`04-redis-overview.png`
+- 命令输出：`evidence/logs/ci-acceptance.txt`、`ci-rollback.txt`、`ci-promtool-config.txt`、`ci-screenshots.txt`
+- 结构化结果：`evidence/logs/ci-acceptance.json`、`evidence/screenshots.json`、`evidence/ci-runs.json`
+
 ## 8. 面板与变量
 
 三个面板顶部都有两个下拉：`环境`（Prometheus 外部标签 `env`）和 `节点`（多选，级联到环境）。

@@ -1,0 +1,13 @@
+Checking /etc/prometheus/prometheus.yml
+  SUCCESS: 3 rule files found
+ SUCCESS: /etc/prometheus/prometheus.yml is valid prometheus config file syntax
+
+Checking /etc/prometheus/rules/host.rules.yml
+  SUCCESS: 6 rules found
+
+Checking /etc/prometheus/rules/postgres.rules.yml
+  SUCCESS: 6 rules found
+
+Checking /etc/prometheus/rules/redis.rules.yml
+  SUCCESS: 4 rules found
+
