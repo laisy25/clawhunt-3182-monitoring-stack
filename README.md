@@ -108,6 +108,9 @@ D+3 验收脚本与证据（0.25）。报价 2.1 × $38 ÷ 0.75 = $106.4，按�
 - `env`：读 `KMS_<条目名大写>` 环境变量（CI 与临时环境用，等价于 KMS 下发）；
 - `file`：读一个 0600 的 JSON（离线机房），`--secret-file /run/secrets/monitoring.json`；
 - `aws`：AWS Secrets Manager，`SecretId` 就是条目名（生产用这个）。
+- `env` 后端的变量名规则：`KMS_` + 条目名去掉开头 `/` 后大写、非字母数字换成 `_`。
+  例如 `/member-space/dev/monitoring/grafana-admin` → `KMS_MEMBER_SPACE_DEV_MONITORING_GRAFANA_ADMIN`
+  （CI 就是这么下发 dev 临时凭据的）。
 
 缺任何一个条目，脚本以退出码 2 失败，**不会**生成空口令的 `.env`；日志里只打印条目名与口令长度，不回显口令。
 `PG_MONITOR_DSN` 在内存里拼装，口令做 URL 编码，只写进 0600 的 `.env`，不进日志、不进 compose 文件。
@@ -138,7 +141,7 @@ Grafana 的面板供给每 30 秒扫一次文件：文件消失，面板就从 G
 | 1. 三个面板在 dev 环境均有实时数据（附截图） | 三块 JSON 由 Grafana 文件供给加载；`verify_acceptance.py` 把每块面板的 PromQL 拿去 Prometheus 查一遍 | `evidence/screenshots/02-host-overview.png`、`03-postgres-overview.png`、`04-redis-overview.png`；`evidence/logs/acceptance.txt` 里每块面板「N 条面板查询全部有数据」 |
 | 2. 未登录访问 Grafana 跳登录页，页面无注册入口（附截图） | `GF_AUTH_ANONYMOUS_ENABLED=false`、`GF_USERS_ALLOW_SIGN_UP=false`、`GF_AUTH_BASIC_ENABLED=true` | `evidence/screenshots/01-grafana-login.png`；`GET / -> 302 /login`、`/login` 页面注册文案为「无」、匿名 `/api/dashboards/home -> 401` |
 | 3. 从公网访问 9090、3000、9093 均不可达（附命令输出） | 三个端口都 `127.0.0.1:<port>` 绑定，生产改私网 IP，公网不放开 | `evidence/logs/acceptance.txt` 里 `ss -ltn` 输出 + 公网出口 IP 回连三条 `不可达` |
-| 4. 删除一个面板后按 README 回退步骤可恢复 | 面板 JSON 版本化，供给目录只读挂载；回滚见第 6 节 | `evidence/logs/rollback.txt`：删除后 404 → `git revert` + `up -d --force-recreate grafana` → 200 且面板数一致 |
+| 4. 删除一个面板后按 README 回退步骤可恢复 | 面板（Grafana `dashboard`）JSON 版本化、供给目录只读挂载；回滚见第 6 节 | `evidence/logs/rollback.txt`：删除后 404 → `git revert` + `up -d --force-recreate grafana` → 200 且面板数一致 |
 
 真 Docker 的验收记录（2026-12-05，GitHub Actions `ubuntu-latest` + docker compose v2）：
 
@@ -218,6 +221,12 @@ python -m pytest -p no:cacheprovider
   宿主的 Docker Root Dir 不是 `/var/lib/docker` 时用 `DOCKER_ROOT` 指过去，否则容器指标会整批缺失。
 - 面板的「复制延迟」在没有备库时是 0（不是 0 条线）；真要有从库，`pg_stat_replication` 一出数据就自动有曲线。
 - 表膨胀用死元组占比近似，不做页级 `pgstattuple` 全表扫描（生产大表扫一次代价太高），需要精确值时按第 8 节接扩展。
+- 演示数据与生产数据的边界：`docker-compose.demo.yml` 只负责「让面板有真实曲线可看」，
+  它的库、表、数据都是虚构的，**不会**进生产；生产部署用 `--no-demo`，exporter 连客户自己的 PostgreSQL/Redis，
+  面板 JSON、抓取配置、告警规则完全一致——验收 1 的三块面板在两边是同一条链路（Prometheus 拉 exporter）。
+- 验收 4 里的「删除一个面板」指删除一块 Grafana `dashboard`（`redis-overview`，内含 8 个 panel），
+  所以日志里是「面板数 8 → 0 → 8」，指 dashboard 内的 panel 数，不是 dashboard 个数。
+- 报价的 `÷ 0.75` 是平台结算系数：2.1 人日 × $38 单价 = $79.8，再除 0.75 得到对外报价 $106.4。
 - dev 演示叠层里的库是 `postgres:16.6` 单实例，没有 pgvector；生产库由数据中台那单负责，本单只消费只读统计视图。
 - Grafana 的告警（unified alerting）没有启用，告警统一走 Prometheus → Alertmanager 这条链路；避免两套告警各说各话。
 - 容器重启次数依赖 cAdvisor 的 `container_start_time_seconds`：宿主用 cgroup v2 且容器数据根不在默认路径时，

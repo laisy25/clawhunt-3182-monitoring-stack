@@ -111,3 +111,11 @@ def test_dashboard_provisioning_paths_match_compose():
     assert "/var/lib/grafana/dashboards" in compose
     assert "path: /var/lib/grafana/dashboards" in provider
     assert "allowUiUpdates: false" in provider
+
+
+def test_deploy_guard_blocks_prod_on_loopback(root):
+    """生产必须显式给私网监听地址，默认 127.0.0.1 只给 dev。"""
+    script = (root / "scripts" / "deploy.sh").read_text(encoding="utf-8")
+    assert "MONITORING_BIND_ADDR" in script
+    assert '"$ENV_NAME" = "prod"' in script
+    assert "127.0.0.1" in script

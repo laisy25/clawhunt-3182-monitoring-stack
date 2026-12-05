@@ -36,6 +36,15 @@ if [ -n "$SECRET_FILE" ]; then RENDER_ARGS+=(--secret-file "$SECRET_FILE"); fi
 if [ "$DEMO" = "1" ]; then RENDER_ARGS+=(--demo); fi
 python3 scripts/render_env.py "${RENDER_ARGS[@]}"
 
+echo "== 1.5/5 校验监听地址 =="
+BIND_ADDR="$(grep -E '^MONITORING_BIND_ADDR=' .env | head -1 | cut -d= -f2-)"
+if [ "$ENV_NAME" = "prod" ] && { [ -z "$BIND_ADDR" ] || [ "$BIND_ADDR" = "127.0.0.1" ]; }; then
+  echo "❌ 生产环境必须把 MONITORING_BIND_ADDR 设成运维节点私网 IP（当前：${BIND_ADDR:-未设置}）" >&2
+  echo "   默认 127.0.0.1 只给 dev；生产要经堡垒机/内网 LB 访问，这里强制拦一道。" >&2
+  exit 2
+fi
+echo "   监听地址 ${BIND_ADDR:-默认}（env=$ENV_NAME）"
+
 echo "== 2/5 按节点清单生成抓取目标 =="
 python3 scripts/gen_targets.py \
   --inventory "inventory/nodes.${ENV_NAME}.yml" \

@@ -3,18 +3,18 @@
 
 ============================= test session starts =============================
 platform win32 -- Python 3.14.0, pytest-9.2.0, pluggy-1.7.0
-Using --randomly-seed=216680058
+Using --randomly-seed=2953749295
 rootdir: C:\Users\36315\Documents\deepseek-harness\default-workspace\deliveries\clawhunt-3182
 configfile: pytest.ini
 testpaths: tests
 plugins: anyio-4.15.1, hypothesis-6.170.28, cov-7.1.0, randomly-5.1.0, rerunfailures-16.7, xdist-3.8.0
-collected 80 items
+collected 81 items
 
-tests\test_secrets.py ..............                                     [ 17%]
-tests\test_targets.py ..............                                     [ 35%]
-tests\test_compose.py ...........                                        [ 48%]
-tests\test_render_config.py ..........                                   [ 61%]
-tests\test_docs.py ........                                              [ 71%]
+tests\test_docs.py .........                                             [ 11%]
+tests\test_render_config.py ..........                                   [ 23%]
+tests\test_targets.py ..............                                     [ 40%]
+tests\test_compose.py ...........                                        [ 54%]
+tests\test_secrets.py ..............                                     [ 71%]
 tests\test_dashboards.py .......................                         [100%]
 
-============================= 80 passed in 0.90s ==============================
+============================= 81 passed in 1.16s ==============================
