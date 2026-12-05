@@ -55,6 +55,23 @@ bash scripts/deploy.sh prod --no-demo
 `deploy.sh` 的五步是幂等的：渲染凭据 → 生成 targets → 渲染 Prometheus/Alertmanager 配置 →
 `docker compose up -d` → 等 `/-/ready` 与 `/api/health`。dev 模式还会用 `.env` 里的口令给演示库建只读账号。
 
+堡垒机 / 内网负载均衡放行样例（生产把 `MONITORING_BIND_ADDR` 设成运维节点私网 IP `10.20.0.11`）：
+
+```nginx
+# 内网 LB：只接受堡垒机网段，公网安全组不放行 3000
+server {
+    listen 8443 ssl;
+    allow 10.20.9.0/24;   # 堡垒机网段
+    deny  all;
+    location / {
+        proxy_pass http://10.20.0.11:3000;
+        proxy_set_header Host $host;
+    }
+}
+```
+
+安全组只放行 10.20.0.11 的 3000/9090/9093 给 10.20.9.0/24，其余来源全部拒绝。
+
 访问路径：Prometheus `http://127.0.0.1:9090`、Grafana `http://127.0.0.1:3000`、Alertmanager `http://127.0.0.1:9093`。
 生产把 `MONITORING_BIND_ADDR` 改成运维节点私网 IP，Grafana 只经堡垒机或内网负载均衡访问，公网安全组不放行这三个端口。
 
@@ -70,6 +87,17 @@ bash scripts/deploy.sh prod --no-demo
 | `ALERT_WEBHOOK_SECRET_NAME` | `/member-space/dev/monitoring/alert-webhook` | 告警 webhook 条目名 |
 | `MONITORING_BIND_ADDR` | `127.0.0.1` | 9090/3000/9093/9187/9121 的主机侧绑定地址 |
 | `NODE_AGENT_BIND_ADDR` | `127.0.0.1` | 应用节点 9100/8080 的绑定地址 |
+
+任务描述里的三个变量名是小写写法，落地时对应环境变量（shell 惯例大写）：
+
+| 任务里的写法 | 实现里的环境变量 | 默认值 | 注入位置 |
+| --- | --- | --- | --- |
+| `monitoring_retention_days` | `MONITORING_RETENTION_DAYS` | `30` | `docker-compose.monitoring.yml` 的 Prometheus 启动参数 `--storage.tsdb.retention.time` |
+| `grafana_admin_secret_name` | `GRAFANA_ADMIN_SECRET_NAME` | `/member-space/dev/monitoring/grafana-admin` | `scripts/render_env.py` 去 KMS 取口令，再写进 `.env` 的 Grafana 管理员口令 |
+| `scrape_interval` | `SCRAPE_INTERVAL` | `15s` | `scripts/render_config.py` 渲染 Prometheus 全局抓取间隔；同一个值传给 Grafana 数据源的 `timeInterval` |
+
+工期口径（合计 2.1 人日）：D+1 编排 / 抓取 / 服务发现（0.9），D+2 三块面板与告警（0.95），
+D+3 验收脚本与证据（0.25）。报价 2.1 × $38 ÷ 0.75 = $106.4，按工作量推导，不按预算打折。
 
 变量都落在 `.env.example`（无口令，可提交）。真正的 `.env` 由部署脚本生成、权限 0600、已被 `.gitignore` 忽略。
 
@@ -116,7 +144,19 @@ Grafana 的面板供给每 30 秒扫一次文件：文件消失，面板就从 G
 
 - 运行：<https://github.com/laisy25/clawhunt-3182-monitoring-stack/actions/runs/47540643988>
 - 截图：`evidence/screenshots/01-grafana-login.png`、`02-host-overview.png`、`03-postgres-overview.png`、`04-redis-overview.png`
-- 命令输出：`evidence/logs/ci-acceptance.txt`、`ci-rollback.txt`、`ci-promtool-config.txt`、`ci-screenshots.txt`
+- 命令输出：`evidence/logs/ci-acceptance.txt`（含 `ss -ltn` 与三条回连超时，UTC 时间戳随运行记录）
+- 公网不可达原始输出（摘自上面这份日志，2026-12-05T16:14Z 那次运行）：
+
+```text
+ss -ltn:  LISTEN 0  4096  127.0.0.1:3000  0.0.0.0:*
+          LISTEN 0  4096  127.0.0.1:9090  0.0.0.0:*
+          LISTEN 0  4096  127.0.0.1:9093  0.0.0.0:*
+公网出口 IP：20.168.111.194
+公网 20.168.111.194:9090 不可达：TimeoutError: timed out （3002ms）
+公网 20.168.111.194:3000 不可达：TimeoutError: timed out （3003ms）
+公网 20.168.111.194:9093 不可达：TimeoutError: timed out （3003ms）
+```
+、`ci-rollback.txt`、`ci-promtool-config.txt`、`ci-screenshots.txt`
 - 结构化结果：`evidence/logs/ci-acceptance.json`、`evidence/screenshots.json`、`evidence/ci-runs.json`
 
 ## 8. 面板与变量
@@ -135,7 +175,9 @@ postgres_exporter 的自定义指标名是「查询键名_列名」：`pg_slow_q
 pytest 里有一条用例专门盯这个约定。
 
 表膨胀用 `pg_stat_user_tables` 的死元组占比来算（`n_dead_tup / (n_dead_tup + n_live_tup)`），
-只读、无额外扩展、不扫表；如果现场要精确到页级，可以另挂 `pgstattuple`，本单不做（见第 11 节）。
+只读、无额外扩展、不扫表；死元组占比只依赖 `pg_monitor`（monitor 角色已授），**不需要 `pgstattuple` 扩展，也不需要表 owner 权限**；
+如果这一格是空的，先确认 monitor 角色还带 `pg_monitor`、以及 `pg_stat_user_tables` 有统计行（新库刚建表时可能是 0 行）。
+如果现场要精确到页级，可以另挂 `pgstattuple`（要额外扩展 + 全表扫描），本单不做（见第 11 节）。
 
 ## 9. 告警
 
@@ -171,6 +213,9 @@ python -m pytest -p no:cacheprovider
 
 ## 11. 已知边界
 
+- cAdvisor 的安全边界：需要 `privileged`、挂 `/`、`/var/run`、`/sys`、`/dev/disk` 与 Docker 数据根（只读），
+  这是读容器 cgroup/overlay 元数据的最低要求；节点侧前置是 Linux + Docker（cgroup v1 或 v2 均可），
+  宿主的 Docker Root Dir 不是 `/var/lib/docker` 时用 `DOCKER_ROOT` 指过去，否则容器指标会整批缺失。
 - 面板的「复制延迟」在没有备库时是 0（不是 0 条线）；真要有从库，`pg_stat_replication` 一出数据就自动有曲线。
 - 表膨胀用死元组占比近似，不做页级 `pgstattuple` 全表扫描（生产大表扫一次代价太高），需要精确值时按第 8 节接扩展。
 - dev 演示叠层里的库是 `postgres:16.6` 单实例，没有 pgvector；生产库由数据中台那单负责，本单只消费只读统计视图。
