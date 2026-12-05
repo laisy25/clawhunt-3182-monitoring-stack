@@ -1,0 +1,26 @@
+$ promtool.exe check config C:\Users\36315\Documents\deepseek-harness\default-workspace\clawhunt-mcp\tmp\prom\prometheus-local.yml
+Checking C:\Users\36315\Documents\deepseek-harness\default-workspace\clawhunt-mcp\tmp\prom\prometheus-local.yml
+  SUCCESS: 3 rule files found
+ SUCCESS: C:\Users\36315\Documents\deepseek-harness\default-workspace\clawhunt-mcp\tmp\prom\prometheus-local.yml is valid prometheus config file syntax
+
+Checking C:\Users\36315\Documents\deepseek-harness\default-workspace\deliveries\clawhunt-3182\prometheus\rules\host.rules.yml
+  SUCCESS: 6 rules found
+
+Checking C:\Users\36315\Documents\deepseek-harness\default-workspace\deliveries\clawhunt-3182\prometheus\rules\postgres.rules.yml
+  SUCCESS: 6 rules found
+
+Checking C:\Users\36315\Documents\deepseek-harness\default-workspace\deliveries\clawhunt-3182\prometheus\rules\redis.rules.yml
+  SUCCESS: 4 rules found
+
+$ promtool.exe check rules prometheus\rules\host.rules.yml prometheus\rules\postgres.rules.yml prometheus\rules\redis.rules.yml
+Checking prometheus\rules\host.rules.yml
+  SUCCESS: 6 rules found
+
+Checking prometheus\rules\postgres.rules.yml
+  SUCCESS: 6 rules found
+
+Checking prometheus\rules\redis.rules.yml
+  SUCCESS: 4 rules found
+
+
+面板 PromQL 语法校验（本地 Prometheus v3.1.0 /api/v1/query）：26 条表达式，0 条非法

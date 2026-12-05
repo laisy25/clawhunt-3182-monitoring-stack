@@ -3,6 +3,7 @@
 .env.*
 !.env.example
 prometheus/generated/
+prometheus/targets/*.json
 alertmanager/generated/
 inventory/*.local.yml
 .pytest_cache/
