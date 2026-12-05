@@ -34,6 +34,12 @@ services:
     restart: unless-stopped
     # cAdvisor 需要读宿主机 cgroup 与 docker 元数据，故单独开 privileged
     privileged: true
+    # 只跟随 docker 运行时：宿主是 systemd/cgroup v2 时，systemd factory 读不到
+    # 容器 cgroup 会让 container_* 指标整批缺失（CI 里实测踩到过）
+    command:
+      - --docker_only=true
+      - --housekeeping_interval=15s
+      - --disable_metrics=advtcp,udp,tcp,sched,percpu,hugetlb,referenced_memory,cpu_topology,resctrl
     ports:
       - "${NODE_AGENT_BIND_ADDR:-127.0.0.1}:8080:8080"
     volumes:

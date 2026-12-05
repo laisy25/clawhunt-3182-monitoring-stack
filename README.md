@@ -123,6 +123,10 @@ Grafana 的面板供给每 30 秒扫一次文件：文件消失，面板就从 G
   死锁数（近 1 小时）、**膨胀最严重的前 10 张表**（死元组占比，表格按 ratio 降序）、数据库磁盘占用、可达性。
 - Redis：内存使用率（used/maxmemory）、命中率、连接数、每秒淘汰 key 数、used 与 maxmemory 对照、可达性。
 
+postgres_exporter 的自定义指标名是「查询键名_列名」：`pg_slow_queries`、`pg_replication_lag_bytes`、
+`pg_table_bloat_dead_ratio`。改 `exporters/postgres/queries.yaml` 的键名要同步改面板与告警规则，
+pytest 里有一条用例专门盯这个约定。
+
 表膨胀用 `pg_stat_user_tables` 的死元组占比来算（`n_dead_tup / (n_dead_tup + n_live_tup)`），
 只读、无额外扩展、不扫表；如果现场要精确到页级，可以另挂 `pgstattuple`，本单不做（见第 11 节）。
 

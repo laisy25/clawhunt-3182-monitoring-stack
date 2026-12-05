@@ -36,7 +36,7 @@ services:
       - monitoring
     logging: *default-logging
 
-  redis:
+  redis-main:
     image: redis:7.4.1
     container_name: demo-redis
     restart: unless-stopped

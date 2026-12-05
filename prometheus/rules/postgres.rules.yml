@@ -47,7 +47,7 @@ groups:
           description: '超过 1 秒仍在执行的客户端查询有 {{ $value }} 个。'
 
       - alert: PostgresTableBloatHigh
-        expr: pg_table_dead_ratio > 30
+        expr: pg_table_bloat_dead_ratio > 30
         for: 30m
         labels:
           severity: warning

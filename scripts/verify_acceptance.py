@@ -34,7 +34,6 @@ EXPECTED_DASHBOARDS = {
     "redis-overview": "redis-overview.json",
 }
 PORTS = (9090, 3000, 9093)
-LOGIN_MARKERS = ("sign up", "signup", "register", "注册", "创建账号", "create account")
 SUBST = {"$__rate_interval": "1m", "$__interval": "1m", "$node": ".*", "%24__rate_interval": "1m"}
 
 
@@ -125,15 +124,29 @@ def check_login_gate(args) -> dict:
         return {"name": "2. 未登录跳登录页且无注册入口", "ok": False, "evidence": ev + ["❌ 没有跳转到登录页"]}
 
     login_status, _, body = http(f"{args.grafana_url}/login")
-    text = body.lower()
-    hits = [m for m in LOGIN_MARKERS if m in text]
-    has_form = 'name="user"' in text or "loginform" in text or "login-form" in text
-    ev.append(f"GET /login -> HTTP {login_status}，页面 {len(body)} 字节，含登录表单：{has_form}")
-    ev.append(f"注册相关文案/链接：{hits if hits else '无'}")
+    html = body
+    signup_links = re.findall(r'href="[^"]*(?:signup|register)[^"]*"', html, re.I)
+    visible_signup = re.findall(
+        r">\s*(?:Sign up|Sign Up|Register|Create account|注册|创建账号)\s*<", html, re.I
+    )
+    # Grafana 前端启动配置里的开关：存在就必须是 false
+    allow_flag = re.search(r'"allowSignUp"\s*:\s*(true|false)', html)
+    has_form = 'name="user"' in html.lower() or "loginform" in html.lower() or "login-form" in html.lower()
+    ev.append(f"GET /login -> HTTP {login_status}，页面 {len(html)} 字节，含登录表单：{has_form}")
+    ev.append(f"注册链接：{signup_links or '无'}；可见注册文案：{visible_signup or '无'}")
+    if allow_flag:
+        ev.append(f"前端 allowSignUp = {allow_flag.group(1)}（期望 false）")
     # 匿名 API 也必须被拒
     api_status, _, _ = http(f"{args.grafana_url}/api/dashboards/home")
     ev.append(f"匿名 GET /api/dashboards/home -> HTTP {api_status}（期望 401）")
-    ok = login_status == 200 and has_form and not hits and api_status == 401
+    ok = (
+        login_status == 200
+        and has_form
+        and not signup_links
+        and not visible_signup
+        and (allow_flag is None or allow_flag.group(1) == "false")
+        and api_status == 401
+    )
     return {"name": "2. 未登录跳登录页且无注册入口", "ok": ok, "evidence": ev}
 
 

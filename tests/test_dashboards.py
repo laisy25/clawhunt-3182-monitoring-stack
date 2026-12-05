@@ -29,7 +29,7 @@ DASHBOARDS = {
             "pg_slow_queries",
             "pg_replication_lag_bytes",
             "pg_stat_database_deadlocks",
-            "pg_table_dead_ratio",
+            "pg_table_bloat_dead_ratio",
             "pg_database_size_bytes",
         ],
         "required_titles": ["连接数", "TPS", "慢查询", "复制延迟", "死锁", "膨胀", "磁盘占用"],
@@ -134,7 +134,7 @@ def test_postgres_top10_bloat_table(root):
     tables = [p for p in doc["panels"] if p["type"] == "table"]
     assert tables, "膨胀 Top10 必须是表格面板"
     exprs = [t["expr"] for p in tables for t in p["targets"]]
-    assert any("topk(10" in e and "pg_table_dead_ratio" in e for e in exprs), exprs
+    assert any("topk(10" in e and "pg_table_bloat_dead_ratio" in e for e in exprs), exprs
     table = [p for p in tables if "膨胀" in p["title"]][0]
     assert table["options"]["sortBy"][0]["desc"] is True
 
@@ -147,6 +147,27 @@ def test_units_and_thresholds(root):
         assert panel["fieldConfig"]["defaults"]["unit"] == "percent"
         steps = panel["fieldConfig"]["defaults"]["thresholds"]["steps"]
         assert len(steps) >= 2
+
+
+def test_custom_pg_metric_names_follow_key_column_convention(root):
+    """postgres_exporter 把自定义查询导出成「键名_列名」，面板必须用对这套名字。"""
+    import yaml
+
+    queries = yaml.safe_load((root / "exporters" / "postgres" / "queries.yaml").read_text(encoding="utf-8"))
+    exported = set()
+    for key, spec in queries.items():
+        for mapping in spec["metrics"]:
+            for column, meta in mapping.items():
+                if meta.get("usage") != "LABEL":
+                    exported.add(f"{key}_{column}")
+    for expected in ("pg_slow_queries", "pg_replication_lag_bytes", "pg_table_bloat_dead_ratio"):
+        assert expected in exported, f"{expected} 不在导出集合里：{sorted(exported)}"
+    blob = "\n".join(all_exprs(load(root, "postgres-overview.json")))
+    for expected in ("pg_slow_queries", "pg_replication_lag_bytes", "pg_table_bloat_dead_ratio"):
+        assert expected in blob, f"面板没有引用 {expected}"
+    rules = (root / "prometheus" / "rules" / "postgres.rules.yml").read_text(encoding="utf-8")
+    for expected in ("pg_slow_queries", "pg_table_bloat_dead_ratio"):
+        assert expected in rules, f"告警规则没有引用 {expected}"
 
 
 def test_redis_memory_panel_guards_zero_maxmemory(root):

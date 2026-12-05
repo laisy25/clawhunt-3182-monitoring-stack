@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""用 Playwright 给验收 1/2 拍真实截图：
+"""用 Playwright 给验收 1/2 拍真实截图。
 
   01-grafana-login.png        未登录被 302 到登录页后的页面（页面里没有注册入口）
   02-host-overview.png        主机面板（含顶部 env / node 变量）
@@ -7,13 +7,19 @@
   04-redis-overview.png       Redis 面板
 
 同时把「有没有 No data 面板」「登录页有没有注册链接」写成 JSON，和工作流日志一起作为证据。
+登录走 Grafana 的 /login JSON 接口拿 grafana_session Cookie（比填表单稳，Grafana 改版也不会挂），
+拿不到再退回表单登录。
 """
 
 from __future__ import annotations
 
 import argparse
+import base64
 import json
 import sys
+import urllib.error
+import urllib.parse
+import urllib.request
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
@@ -23,7 +29,43 @@ DASHBOARDS = {
     "postgres-overview": "03-postgres-overview.png",
     "redis-overview": "04-redis-overview.png",
 }
-SIGNUP_MARKERS = ("sign up", "signup", "register", "注册", "create account")
+SIGNUP_MARKERS = ("sign up", "signup", "register", "注册", "创建账号", "create account")
+USER_INPUTS = (
+    'input[name="user"]',
+    'input[name="email"]',
+    'input[autocomplete="username"]',
+    'input[type="text"]',
+)
+
+
+def api_login(base: str, user: str, password: str) -> dict | None:
+    """POST /login，返回可以直接塞给 context.add_cookies 的 cookie 列表。"""
+    payload = json.dumps({"user": user, "password": password}).encode()
+    req = urllib.request.Request(
+        f"{base}/login",
+        data=payload,
+        headers={"Content-Type": "application/json", "Accept": "application/json"},
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            raw_cookies = resp.headers.get_all("Set-Cookie") or []
+    except urllib.error.HTTPError as exc:
+        print(f"登录接口返回 HTTP {exc.code}：{exc.read()[:200]!r}", file=sys.stderr)
+        return None
+    cookies = []
+    parsed = urllib.parse.urlsplit(base)
+    for raw in raw_cookies:
+        pair = raw.split(";", 1)[0]
+        if "=" not in pair:
+            continue
+        name, _, value = pair.partition("=")
+        cookies.append(
+            {"name": name.strip(), "value": value.strip(), "domain": parsed.hostname, "path": "/"}
+        )
+    if not cookies:
+        print("登录接口没有下发 Cookie", file=sys.stderr)
+        return None
+    return cookies
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -32,55 +74,82 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--user", default="admin")
     parser.add_argument("--password", required=True)
     parser.add_argument("--out-dir", default="evidence/screenshots")
-    parser.add_argument("--wait-ms", type=int, default=12000)
+    parser.add_argument("--wait-ms", type=int, default=15000)
     args = parser.parse_args(argv)
 
     out = Path(args.out_dir)
     out.mkdir(parents=True, exist_ok=True)
+    logs = out.parent / "logs"
+    logs.mkdir(parents=True, exist_ok=True)
     report: dict = {"dashboards": [], "login": {}, "no_data_panels": []}
 
     with sync_playwright() as pw:
         browser = pw.chromium.launch(args=["--no-sandbox", "--disable-dev-shm-usage"])
+
+        # ---- 验收 2：未登录访问 ----
         anon = browser.new_context(viewport={"width": 1600, "height": 1000})
         page = anon.new_page()
         page.goto(args.grafana_url + "/", wait_until="networkidle")
         page.wait_for_timeout(1500)
+        body_text = page.inner_text("body")
+        lower = body_text.lower()
+        visible_signup = any(marker in lower for marker in SIGNUP_MARKERS)
+        signup_links = page.locator('a[href*="signup"], a[href*="register"]').count()
         report["login"] = {
             "final_url": page.url,
-            "contains_signup": any(m in page.content().lower() for m in SIGNUP_MARKERS),
+            "contains_signup_text": visible_signup,
+            "signup_link_count": signup_links,
             "title": page.title(),
         }
         page.screenshot(path=str(out / "01-grafana-login.png"), full_page=True)
+        if "/login" not in page.url:
+            (logs / "login-page.html").write_text(page.content(), encoding="utf-8")
+            print(f"❌ 未登录访问没有跳到登录页：{page.url}", file=sys.stderr)
         anon.close()
 
+        # ---- 验收 1：登录后逐块面板截图 ----
         ctx = browser.new_context(viewport={"width": 1600, "height": 1200})
+        cookies = api_login(args.grafana_url, args.user, args.password)
+        if cookies:
+            ctx.add_cookies(cookies)
+            print(f"✓ 已通过 /login 接口拿到 {len(cookies)} 个 Cookie")
         page = ctx.new_page()
-        page.goto(args.grafana_url + "/login", wait_until="networkidle")
-        page.fill('input[name="user"]', args.user)
-        page.fill('input[name="password"]', args.password)
-        page.click('button[type="submit"]')
-        page.wait_for_load_state("networkidle")
-        page.wait_for_timeout(2000)
+        page.goto(args.grafana_url + "/", wait_until="networkidle")
+        page.wait_for_timeout(1500)
         if "/login" in page.url:
-            print("❌ 用管理员账号登录失败，仍是登录页", file=sys.stderr)
+            print("Cookie 登录未生效，退回表单登录", file=sys.stderr)
+            for selector in USER_INPUTS:
+                if page.locator(selector).count():
+                    page.fill(selector, args.user)
+                    break
+            page.fill('input[type="password"]', args.password)
+            page.click('button[type="submit"]')
+            page.wait_for_load_state("networkidle")
+            page.wait_for_timeout(2500)
+        if "/login" in page.url:
+            (logs / "login-page.html").write_text(page.content(), encoding="utf-8")
+            print(f"❌ 登录失败，仍是登录页：{page.url}", file=sys.stderr)
             browser.close()
             return 1
 
         for uid, filename in DASHBOARDS.items():
             url = f"{args.grafana_url}/d/{uid}?orgId=1&from=now-6h&to=now&refresh=30s&kiosk"
             page.goto(url, wait_until="domcontentloaded")
+            page.wait_for_load_state("networkidle")
             page.wait_for_timeout(args.wait_ms)
             body = page.inner_text("body")
             no_data = body.count("No data")
             has_vars = "环境" in body and "节点" in body
             page.screenshot(path=str(out / filename), full_page=True)
-            report["dashboards"].append({
-                "uid": uid,
-                "screenshot": filename,
-                "no_data_count": no_data,
-                "triple_variables_visible": has_vars,
-                "final_url": page.url,
-            })
+            report["dashboards"].append(
+                {
+                    "uid": uid,
+                    "screenshot": filename,
+                    "no_data_count": no_data,
+                    "env_node_variables_visible": has_vars,
+                    "final_url": page.url,
+                }
+            )
             if no_data:
                 report["no_data_panels"].append({"uid": uid, "count": no_data})
             print(f"✓ {uid} -> {filename}（No data 面板 {no_data} 个，变量可见 {has_vars}）")
@@ -91,7 +160,8 @@ def main(argv: list[str] | None = None) -> int:
         json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
     )
     ok = (
-        not report["login"].get("contains_signup")
+        not report["login"].get("contains_signup_text")
+        and report["login"].get("signup_link_count") == 0
         and "/login" in report["login"].get("final_url", "")
         and not report["no_data_panels"]
         and len(report["dashboards"]) == len(DASHBOARDS)
