@@ -73,6 +73,9 @@ services:
       GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
       GF_NEWS_NEWS_FEED_ENABLED: "false"
       GF_LOG_LEVEL: warn
+      # 数据源 provisioning 用 ${SCRAPE_INTERVAL} 插值 timeInterval，
+      # 必须把同一个值传进容器，否则 Grafana 拿到字面量字符串
+      SCRAPE_INTERVAL: ${SCRAPE_INTERVAL:-15s}
     ports:
       - "${MONITORING_BIND_ADDR:-127.0.0.1}:3000:3000"
     volumes:

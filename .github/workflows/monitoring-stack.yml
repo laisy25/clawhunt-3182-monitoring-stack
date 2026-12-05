@@ -17,6 +17,11 @@ jobs:
   stack:
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+        # 所有 run 步骤都开 pipefail：`cmd | tee log` 里 cmd 失败必须让步骤失败
+        working-directory: .
     steps:
       - uses: actions/checkout@v4
         with:
@@ -81,8 +86,16 @@ jobs:
       - name: 等待数据点稳定（让 rate 类查询有足够样本）
         run: sleep 60
 
+      - name: Grafana 静态资源可达性（排查前端能否启动）
+        run: |
+          curl -s -o /dev/null -w 'index=%{http_code}\n' http://127.0.0.1:3000/
+          ASSET=$(curl -s http://127.0.0.1:3000/ | grep -o '/public/build/[^"']*\.js' | head -1)
+          echo "asset=$ASSET"
+          curl -s -o /dev/null -w 'asset=%{http_code} type=%{content_type} bytes=%{size_download}\n' "http://127.0.0.1:3000${ASSET:-/public/build/none.js}"
+
       - name: 验收 1/2/3（面板有数据、登录页无注册、端口不对公网开放）
         run: |
+          set -o pipefail
           python scripts/verify_acceptance.py \
             --grafana-password "$GRAFANA_ADMIN_PASSWORD" \
             --env dev \
@@ -98,6 +111,7 @@ jobs:
 
       - name: 验收 4（删除面板后按 README 回滚）
         run: |
+          set -o pipefail
           GRAFANA_ADMIN_PASSWORD="$GRAFANA_ADMIN_PASSWORD" \
             bash scripts/rollback_check.sh 2>&1 | tee evidence/logs/rollback.txt
 
@@ -114,6 +128,7 @@ jobs:
           name: monitoring-evidence
           path: |
             evidence/screenshots/
+            evidence/screenshots.json
             evidence/logs/
             evidence/tests.txt
           if-no-files-found: warn

@@ -46,6 +46,8 @@ services:
       - 128mb
       - --maxmemory-policy
       - allkeys-lru
+      - --requirepass
+      - ${REDIS_PASSWORD:?dev 演示 Redis 口令由凭据服务提供}
       - --save
       - ""
     networks:
