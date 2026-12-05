@@ -48,6 +48,7 @@ jobs:
             echo "KMS_MEMBER_SPACE_DEV_MONITORING_PG_MONITOR=$(openssl rand -hex 16)"
             echo "KMS_MEMBER_SPACE_DEV_MONITORING_REDIS=$(openssl rand -hex 16)"
             echo "KMS_MEMBER_SPACE_DEV_MONITORING_ALERT_WEBHOOK=http://127.0.0.1:9099/alerts"
+            echo "DOCKER_ROOT=$(docker info --format '{{.DockerRootDir}}')"
           } >> "$GITHUB_ENV"
 
       - name: 部署监控栈（docker compose）

@@ -168,4 +168,6 @@ python -m pytest -p no:cacheprovider
 - 表膨胀用死元组占比近似，不做页级 `pgstattuple` 全表扫描（生产大表扫一次代价太高），需要精确值时按第 8 节接扩展。
 - dev 演示叠层里的库是 `postgres:16.6` 单实例，没有 pgvector；生产库由数据中台那单负责，本单只消费只读统计视图。
 - Grafana 的告警（unified alerting）没有启用，告警统一走 Prometheus → Alertmanager 这条链路；避免两套告警各说各话。
+- 容器重启次数依赖 cAdvisor 的 `container_start_time_seconds`：宿主用 cgroup v2 且容器数据根不在默认路径时，
+  需要在 `.env` 里把 `DOCKER_ROOT` 指到 `docker info` 的 Docker Root Dir，否则 cAdvisor 读不到容器层，面板会退化成 0（面板说明与「抓取目标健康」一起看就能分辨）。
 - 镜像 tag 固定到具体小版本，CI 每天跑一次回归防止上游 tag 漂移或 exporter 指标改名。

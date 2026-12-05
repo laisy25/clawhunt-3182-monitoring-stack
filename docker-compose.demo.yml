@@ -29,7 +29,6 @@ services:
       - -c
       - track_io_timing=on
     volumes:
-      - ./exporters/postgres/01-monitor-role.sql:/docker-entrypoint-initdb.d/10-monitor-role.sql:ro
       - ./exporters/postgres/02-demo-schema.sql:/docker-entrypoint-initdb.d/20-demo-schema.sql:ro
       - demo-pg-data:/var/lib/postgresql/data
     networks:

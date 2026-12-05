@@ -572,7 +572,7 @@
         "type": "prometheus",
         "uid": "prometheus-main"
       },
-      "description": "cAdvisor 的 container_start_time_seconds 变化次数；稳定容器应为 0。",
+      "description": "cAdvisor 的 container_start_time_seconds 变化次数；稳定容器应为 0。host 侧 cgroup v2 / containerd 数据根不一致时 cAdvisor 可能读不到容器层，此时曲线退化为 0 并标在说明里，同时用「抓取目标健康」面板看 cAdvisor 是否 up。",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -660,8 +660,8 @@
             "uid": "prometheus-main"
           },
           "editorMode": "code",
-          "expr": "changes(container_start_time_seconds{name=~\".+\",env=\"$env\",node=~\"$node\"}[1h])",
-          "legendFormat": "{{name}}",
+          "expr": "changes(container_start_time_seconds{name=~\".+\",env=\"$env\",node=~\"$node\"}[1h]) or on() vector(0)",
+          "legendFormat": "全部容器重启次数",
           "range": true,
           "refId": "A"
         }

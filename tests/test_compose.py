@@ -98,6 +98,22 @@ def test_cadvisor_is_the_only_privileged_service(yaml_doc):
     assert privileged == ["cadvisor"], f"只有 cAdvisor 需要 privileged，实际：{privileged}"
 
 
+def test_demo_overlay_does_not_initdb_the_psql_variable_sql(yaml_doc):
+    """01-monitor-role.sql 用 psql 变量注入口令，塞进 initdb 会语法错误并让整个初始化中断。"""
+    compose = yaml_doc("docker-compose.demo.yml")
+    mounts = " ".join(compose["services"]["postgres"]["volumes"])
+    assert "01-monitor-role.sql" not in mounts, "角色 SQL 必须由 deploy.sh 用 psql -v 执行"
+    assert "02-demo-schema.sql" in mounts, "演示库结构应该由 initdb 建好"
+
+
+def test_cadvisor_docker_root_is_configurable(yaml_doc):
+    compose = yaml_doc("docker-compose.node-agent.yml")
+    volumes = " ".join(compose["services"]["cadvisor"]["volumes"])
+    assert "${DOCKER_ROOT:-/var/lib/docker}:/var/lib/docker:ro" in volumes, (
+        "宿主 Docker Root Dir 不在默认路径时要能改，否则 cAdvisor 读不到容器层"
+    )
+
+
 def test_no_literal_password_in_compose(root):
     from pathlib import Path
 
