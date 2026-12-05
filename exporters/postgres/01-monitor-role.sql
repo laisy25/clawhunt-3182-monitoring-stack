@@ -17,5 +17,12 @@ GRANT CONNECT ON DATABASE appdb TO monitor;
 REVOKE CREATE ON SCHEMA public FROM monitor;
 REVOKE ALL ON SCHEMA public FROM PUBLIC;
 
--- 慢查询面板需要 pg_stat_statements 的只读视图（扩展由 02-demo-schema.sql 创建）
-GRANT SELECT ON pg_stat_statements TO monitor;
+-- 慢查询面板需要 pg_stat_statements 的只读视图（扩展由 02-demo-schema.sql 创建）。
+-- 扩展还没建时跳过而不是报错：初始化阶段的 postgres 可能只完成了建库、还没跑完 demo schema。
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_stat_statements') THEN
+    EXECUTE 'GRANT SELECT ON pg_stat_statements TO monitor';
+  END IF;
+END
+$$;

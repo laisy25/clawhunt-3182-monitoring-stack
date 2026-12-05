@@ -56,6 +56,16 @@ if [ "$DEMO" = "1" ]; then
     fi
     sleep 2
   done
+  # postgres 初始化脚本还没跑完时 pg_stat_statements 可能不存在，重试三次
+  for attempt in 1 2 3; do
+    if docker compose "${COMPOSE_FILES[@]}" exec -T postgres \
+      psql -U app -d appdb -v ON_ERROR_STOP=1 -v monitor_password="$PG_MONITOR_PASSWORD" \
+      -f - < exporters/postgres/01-monitor-role.sql >/dev/null 2>&1; then
+      break
+    fi
+    echo "   建只读账号第 ${attempt} 次未成功，2s 后重试"
+    sleep 2
+  done
   docker compose "${COMPOSE_FILES[@]}" exec -T postgres \
     psql -U app -d appdb -v ON_ERROR_STOP=1 -v monitor_password="$PG_MONITOR_PASSWORD" \
     -f - < exporters/postgres/01-monitor-role.sql >/dev/null
